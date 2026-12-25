@@ -63,7 +63,7 @@ def upgrade() -> None:
         sa.Column("title", sa.String(255), nullable=False),
         sa.Column("content", sa.Text(), nullable=False),
         sa.Column("source_reference", sa.String(255), nullable=False),
-        sa.Column("is_verified", sa.Boolean(), nullable=False, server_default="0"),
+        sa.Column("is_verified", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("tags_json", sa.JSON(), nullable=False),
         sa.Column("investigation_id", sa.Uuid(as_uuid=True), sa.ForeignKey("investigations.id", ondelete="SET NULL"), nullable=True),
         sa.Column("indicator_id", sa.Uuid(as_uuid=True), sa.ForeignKey("indicators.id", ondelete="SET NULL"), nullable=True),

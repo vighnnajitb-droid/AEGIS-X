@@ -59,7 +59,7 @@ def upgrade() -> None:
         sa.Column("mime_type", sa.String(128), nullable=True),
         sa.Column("metadata_json", sa.JSON(), nullable=False),
         sa.Column("custody_log_json", sa.JSON(), nullable=False),
-        sa.Column("is_immutable", sa.Boolean(), nullable=False, server_default="1"),
+        sa.Column("is_immutable", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("verification_status", sa.String(32), nullable=False),
         sa.Column("investigation_id", sa.Uuid(as_uuid=True), sa.ForeignKey("investigations.id", ondelete="SET NULL"), nullable=True),
         sa.Column("complaint_id", sa.Uuid(as_uuid=True), sa.ForeignKey("complaints.id", ondelete="SET NULL"), nullable=True),
