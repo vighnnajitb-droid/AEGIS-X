@@ -1,0 +1,89 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aegis-x-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aegis_user
+      POSTGRES_PASSWORD: aegis_dev_password
+      POSTGRES_DB: aegis_x
+    ports:
+      - "5432:5432"
+    volumes:
+      - aegis_postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aegis_user -d aegis_x"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: aegis-x-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - aegis_redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  neo4j:
+    image: neo4j:5-community
+    container_name: aegis-x-neo4j
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/aegis_neo4j_dev
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - aegis_neo4j_data:/data
+    profiles:
+      - full
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/backend.Dockerfile
+    container_name: aegis-x-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://aegis_user:aegis_dev_password@postgres:5432/aegis_x
+      DATABASE_SYNC_URL: postgresql+psycopg://aegis_user:aegis_dev_password@postgres:5432/aegis_x
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../infrastructure/docker/frontend.Dockerfile
+    container_name: aegis-x-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+volumes:
+  aegis_postgres_data:
+  aegis_redis_data:
+  aegis_neo4j_data:
