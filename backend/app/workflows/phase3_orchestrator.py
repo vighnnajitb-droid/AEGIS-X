@@ -9,7 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.ollama_client import OllamaAdapter
 from app.agents.orchestrator import get_orchestrator
+from app.agents.provider import NvidiaNimAdapter, select_provider_name
 from app.agents.schemas import AgentInput, AgentRole
+from app.core.config import get_settings
 from app.models.audit import AuditEvent
 from app.models.investigation import (
     Complaint,
@@ -110,13 +112,38 @@ async def execute_phase3_workflow(
     started_by: str,
     investigation_id: uuid.UUID | None = None,
     use_ollama: bool = False,
+    use_ai: bool = True,
 ) -> AgentWorkflowRun:
-    """Execute the 6-agent coordinated workflow with tracing, persistence, and human review items."""
+    """Execute the 6-agent coordinated workflow with provider selection, privacy guards, and human review."""
+    settings = get_settings()
+    selected_policy = select_provider_name()
+    nvidia = NvidiaNimAdapter()
     ollama = OllamaAdapter()
-    ollama_health = await ollama.check_health() if use_ollama else {"available": False}
-    backend_label = "ollama" if ollama_health.get("available") else "deterministic_baseline"
+
+    backend_label = "deterministic_baseline"
+    if use_ai:
+        if selected_policy == "nvidia" and nvidia.is_configured():
+            backend_label = "nvidia_nim"
+        elif selected_policy == "ollama" and use_ollama:
+            ollama_health = await ollama.check_health()
+            if ollama_health.get("available"):
+                backend_label = "ollama"
+        elif use_ollama:
+            ollama_health = await ollama.check_health()
+            if ollama_health.get("available"):
+                backend_label = "ollama"
 
     memory = await build_isolated_investigation_memory(db, investigation_id)
+    safe_external_context = (
+        memory
+        if settings.allow_external_ai_data_transmission
+        else {
+            "scope": memory.get("scope"),
+            "indicator_count": memory.get("indicator_count", 0),
+            "evidence_count": memory.get("evidence_count", 0),
+            "risk_assessment_count": memory.get("risk_assessment_count", 0),
+        }
+    )
     run = AgentWorkflowRun(
         investigation_id=investigation_id,
         status="running",
@@ -150,7 +177,20 @@ async def execute_phase3_workflow(
             )
             out_dict = output.model_dump(mode="json")
 
-            if backend_label == "ollama":
+            if backend_label == "nvidia_nim":
+                llm_json, llm_err = await nvidia.generate_structured_json(
+                    system_prompt=(
+                        f"You are the {output.agent_name} inside AEGIS-X. "
+                        "Provide only unverified investigative observations without claiming guilt or attribution."
+                    ),
+                    user_prompt=f"Authorized metadata context: {safe_external_context}\nTask: {prompt[:600]}",
+                )
+                if llm_json and isinstance(llm_json.get("summary"), str):
+                    out_dict["summary"] = llm_json["summary"][:1000]
+                    out_dict["is_demonstration"] = False
+                elif llm_err:
+                    errors.append({"agent_role": role.value, "fallback": "deterministic_baseline", "error": llm_err})
+            elif backend_label == "ollama":
                 llm_json = await ollama.generate_structured_json(
                     system_prompt=(
                         f"You are the {output.agent_name} inside AEGIS-X. "

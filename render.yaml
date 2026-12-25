@@ -32,6 +32,16 @@ services:
         value: "false"
       - key: WEBSITE_INSPECTION_ENABLED
         value: "false"
+      - key: AI_PROVIDER
+        value: nvidia
+      - key: NVIDIA_BASE_URL
+        value: https://integrate.api.nvidia.com/v1
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: NVIDIA_MODEL
+        sync: false
+      - key: ALLOW_EXTERNAL_AI_DATA_TRANSMISSION
+        value: "false"
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: DATABASE_URL

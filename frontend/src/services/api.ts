@@ -282,6 +282,15 @@ export const apiClient = {
     requestJson<import("../types/api").Phase2DashboardStats>("/api/v1/dashboard/phase2"),
 
   // Phases 3-8 APIs
+  getAiProviderStatus: () =>
+    requestJson<{
+      selected_policy: string;
+      active_provider: string;
+      status: "nvidia_connected" | "ollama_connected" | "deterministic_fallback" | "unavailable";
+      label: string;
+      active_model: string | null;
+      external_data_policy: string;
+    }>("/api/v1/agents/provider/status"),
   getOllamaStatus: () =>
     requestJson<{ available: boolean; base_url: string; configured_model: string; installed_models: string[] }>(
       "/api/v1/agents/ollama/status"

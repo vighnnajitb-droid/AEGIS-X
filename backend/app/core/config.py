@@ -80,9 +80,16 @@ class Settings(BaseSettings):
     celery_broker_url: str = "redis://localhost:6379/1"
     celery_result_backend: str = "redis://localhost:6379/2"
 
-    # Optional Local LLM (Ollama)
+    # AI Inference Providers (Production: NVIDIA NIM | Local Dev: Ollama | Fallback: Deterministic)
+    ai_provider: str = "auto"  # auto | nvidia | ollama | deterministic
+    nvidia_api_key: str = ""
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nvidia_model: str = ""
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.1:8b"
+    ai_request_timeout_seconds: float = 15.0
+    ai_max_retries: int = 2
+    allow_external_ai_data_transmission: bool = False
 
     # File Upload Security (Phase 1)
     upload_storage_dir: str = "./data/uploads"

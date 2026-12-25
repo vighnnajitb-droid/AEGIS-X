@@ -6,7 +6,12 @@ import type { AgentsListResponse } from "../types/api";
 
 export function AgentMonitorPage() {
   const [agentsData, setAgentsData] = useState<AgentsListResponse | null>(null);
-  const [ollama, setOllama] = useState<{ available: boolean; configured_model: string } | null>(null);
+  const [providerStatus, setProviderStatus] = useState<{
+    status: "nvidia_connected" | "ollama_connected" | "deterministic_fallback" | "unavailable";
+    label: string;
+    active_model: string | null;
+    external_data_policy: string;
+  } | null>(null);
   const [workflows, setWorkflows] = useState<Array<Record<string, unknown>>>([]);
   const [prompt, setPrompt] = useState("Analyze complaint intelligence and surface unverified leads for human review.");
   const [busy, setBusy] = useState(false);
@@ -14,13 +19,13 @@ export function AgentMonitorPage() {
 
   const load = useCallback(async () => {
     try {
-      const [ag, ol, wf] = await Promise.all([
+      const [ag, prov, wf] = await Promise.all([
         apiClient.getAgents(),
-        apiClient.getOllamaStatus().catch(() => null),
+        apiClient.getAiProviderStatus().catch(() => null),
         apiClient.listAgentWorkflows().catch(() => []),
       ]);
       setAgentsData(ag);
-      setOllama(ol);
+      setProviderStatus(prov);
       setWorkflows(wf);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load agent network.");
@@ -38,7 +43,7 @@ export function AgentMonitorPage() {
     try {
       await apiClient.runAgentWorkflow({
         prompt: prompt.trim(),
-        use_ollama: Boolean(ollama?.available),
+        use_ollama: providerStatus?.status === "ollama_connected",
       });
       await load();
     } catch (err) {
@@ -78,14 +83,16 @@ export function AgentMonitorPage() {
           </div>
           <span
             className={`rounded border px-2.5 py-1 text-xs font-mono ${
-              ollama?.available
+              providerStatus?.status === "nvidia_connected"
                 ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                : providerStatus?.status === "ollama_connected"
+                ? "border-teal-500/40 bg-teal-500/10 text-teal-300"
                 : "border-amber-500/40 bg-amber-500/10 text-amber-300"
             }`}
           >
-            {ollama?.available
-              ? `Ollama Connected (${ollama.configured_model})`
-              : "Ollama Unavailable (Deterministic Fallback)"}
+            {providerStatus
+              ? `${providerStatus.label}${providerStatus.active_model ? ` (${providerStatus.active_model})` : ""}`
+              : "AI provider unavailable"}
           </span>
         </div>
         <AuthBar />

@@ -13,6 +13,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.ollama_client import OllamaAdapter
+from app.agents.provider import get_ai_provider_status
 from app.core.config import get_settings
 from app.core.security import require_roles
 from app.database.session import get_db_session
@@ -125,6 +126,12 @@ class AlertTransitionRequest(BaseModel):
 
 
 # ==================== PHASE 3: MULTI-AGENT ENGINE ====================
+@router.get("/agents/provider/status", tags=["Agents"])
+async def get_provider_status() -> dict[str, Any]:
+    """Return accurate, redacted status of NVIDIA NIM, Ollama, and deterministic fallback."""
+    return await get_ai_provider_status()
+
+
 @router.get("/agents/ollama/status", tags=["Agents"])
 async def get_ollama_status() -> dict[str, Any]:
     return await OllamaAdapter().check_health()
