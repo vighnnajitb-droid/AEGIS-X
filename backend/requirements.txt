@@ -12,9 +12,9 @@ pytest-asyncio>=0.24.0
 python-multipart>=0.0.12
 openpyxl>=3.1.5
 reportlab>=4.2.0
-# Optional production / Phase 1+ drivers (install when provisioning full stack):
-# asyncpg>=0.30.0
-# psycopg[binary]>=3.2.0
+asyncpg>=0.30.0
+psycopg[binary]>=3.2.0
+# Optional Phase 1+ distributed / AI services (install when provisioning full stack):
 # langgraph>=0.2.0
 # neo4j>=5.25.0
 # chromadb>=0.5.0

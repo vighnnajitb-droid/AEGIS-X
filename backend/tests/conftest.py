@@ -13,6 +13,7 @@ from sqlalchemy import create_engine
 # Configure isolated test environment before importing app modules
 _TEST_DB_FILE = Path(tempfile.gettempdir()) / "aegis_x_pytest.db"
 os.environ["ENVIRONMENT"] = "test"
+os.environ["ALLOW_PUBLIC_REGISTRATION"] = "true"
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_TEST_DB_FILE.as_posix()}"
 os.environ["DATABASE_SYNC_URL"] = f"sqlite:///{_TEST_DB_FILE.as_posix()}"
 os.environ["JWT_SECRET_KEY"] = "test-secret-key-do-not-use-in-prod"

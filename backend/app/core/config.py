@@ -1,9 +1,38 @@
 """Environment-driven application configuration for AEGIS-X."""
 
 from functools import lru_cache
+import json
 from typing import List
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_INSECURE_JWT_DEFAULTS = {
+    "",
+    "dev-only-insecure-change-before-production",
+    "CHANGE_ME_USE_A_LONG_RANDOM_SECRET_IN_PRODUCTION",
+}
+
+
+def normalize_async_database_url(url: str) -> str:
+    """Convert Render/Heroku postgres:// or postgresql:// URLs to postgresql+asyncpg://."""
+    raw = (url or "").strip()
+    if raw.startswith("postgres://"):
+        return "postgresql+asyncpg://" + raw[len("postgres://") :]
+    if raw.startswith("postgresql://"):
+        return "postgresql+asyncpg://" + raw[len("postgresql://") :]
+    return raw
+
+
+def normalize_sync_database_url(url: str) -> str:
+    """Convert postgres://, postgresql://, or postgresql+asyncpg:// URLs to postgresql+psycopg://."""
+    raw = (url or "").strip()
+    if raw.startswith("postgres://"):
+        return "postgresql+psycopg://" + raw[len("postgres://") :]
+    if raw.startswith("postgresql+asyncpg://"):
+        return "postgresql+psycopg://" + raw[len("postgresql+asyncpg://") :]
+    if raw.startswith("postgresql://"):
+        return "postgresql+psycopg://" + raw[len("postgresql://") :]
+    return raw
 
 
 class Settings(BaseSettings):
@@ -20,21 +49,22 @@ class Settings(BaseSettings):
     app_name: str = "AEGIS-X"
     app_version: str = "0.1.0"
     environment: str = "development"
-    debug: bool = True
+    debug: bool = False
     log_level: str = "INFO"
     api_v1_prefix: str = "/api/v1"
     cors_origins: List[str] = Field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
 
-    # Security
+    # Security & Registration
     jwt_secret_key: str = "dev-only-insecure-change-before-production"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    allow_public_registration: bool = False
 
-    # Primary Database (PostgreSQL by default; SQLite fallback supported for local tests)
+    # Primary Database (Render PostgreSQL in production; SQLite fallback for local dev/tests)
     database_url: str = "sqlite+aiosqlite:///./aegis_x_dev.db"
-    database_sync_url: str = "sqlite:///./aegis_x_dev.db"
+    database_sync_url: str = ""
 
     # Optional Graph & Vector Stores
     neo4j_uri: str = "bolt://localhost:7687"
@@ -59,7 +89,6 @@ class Settings(BaseSettings):
     max_upload_size_mb: int = 10
 
     # Website & Evidence Security (Phase 2)
-    # Website inspection is DISABLED by default until explicitly enabled.
     website_inspection_enabled: bool = False
     website_inspection_timeout_seconds: float = 5.0
     website_inspection_max_bytes: int = 524_288
@@ -80,13 +109,45 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             stripped = value.strip()
             if stripped.startswith("["):
-                import json
-
                 return json.loads(stripped)
             return [origin.strip() for origin in stripped.split(",") if origin.strip()]
         if isinstance(value, list):
             return value
         return ["http://localhost:5173"]
+
+    def effective_async_database_url(self) -> str:
+        """Return async SQLAlchemy database URL normalized for PostgreSQL or SQLite."""
+        return normalize_async_database_url(self.database_url)
+
+    def effective_sync_database_url(self) -> str:
+        """Return sync Alembic database URL derived from DATABASE_SYNC_URL or DATABASE_URL."""
+        if self.database_sync_url.strip():
+            return normalize_sync_database_url(self.database_sync_url)
+        raw = self.database_url.strip()
+        if raw.startswith("sqlite+aiosqlite:///"):
+            return "sqlite:///" + raw[len("sqlite+aiosqlite:///") :]
+        return normalize_sync_database_url(raw)
+
+    def validate_production_security(self) -> None:
+        """Fail fast when insecure development defaults are used in production."""
+        if self.environment.lower() != "production":
+            return
+        if (
+            self.jwt_secret_key.strip() in _INSECURE_JWT_DEFAULTS
+            or len(self.jwt_secret_key.strip()) < 32
+        ):
+            raise RuntimeError(
+                "Production startup blocked: JWT_SECRET_KEY must be set to a strong "
+                "random value (at least 32 characters)."
+            )
+        if "*" in self.cors_origins:
+            raise RuntimeError(
+                "Production startup blocked: CORS_ORIGINS must not contain wildcard '*'."
+            )
+        if self.database_url.startswith("sqlite"):
+            raise RuntimeError(
+                "Production startup blocked: DATABASE_URL must point to PostgreSQL, not SQLite."
+            )
 
     def osint_key_status(self) -> dict[str, bool]:
         """Return non-sensitive boolean configuration status for OSINT API keys."""

@@ -4,6 +4,9 @@ import { AuthBar } from "../components/AuthBar";
 import { apiClient } from "../services/api";
 import type { InvestigationListResponse } from "../types/api";
 
+const API_BASE =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
+
 export function ReportsPage() {
   const [reports, setReports] = useState<Array<Record<string, unknown>>>([]);
   const [investigations, setInvestigations] = useState<InvestigationListResponse | null>(null);
@@ -99,13 +102,13 @@ export function ReportsPage() {
               </div>
               <div className="flex items-center gap-2 font-mono">
                 <a
-                  href={`/api/v1/reports/${String(r.id)}/download?format=pdf`}
+                  href={`${API_BASE}/api/v1/reports/${String(r.id)}/download?format=pdf`}
                   className="inline-flex items-center gap-1 rounded border border-teal-500/40 bg-teal-500/10 px-2.5 py-1 text-teal-300"
                 >
                   <Download className="h-3.5 w-3.5" /> PDF
                 </a>
                 <a
-                  href={`/api/v1/reports/${String(r.id)}/download?format=json`}
+                  href={`${API_BASE}/api/v1/reports/${String(r.id)}/download?format=json`}
                   className="inline-flex items-center gap-1 rounded border border-slate-700 px-2.5 py-1 text-slate-300"
                 >
                   <Download className="h-3.5 w-3.5" /> JSON

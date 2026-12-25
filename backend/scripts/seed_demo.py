@@ -75,7 +75,12 @@ async def seed_demo_data() -> dict[str, int]:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
-    demo_password = os.environ.get("AEGIS_DEMO_PASSWORD", "DemoOnly!2026")
+    demo_password = os.environ.get("AEGIS_DEMO_PASSWORD", "").strip()
+    if len(demo_password) < 12:
+        raise RuntimeError(
+            "AEGIS_DEMO_PASSWORD must be explicitly set to a strong password "
+            "(at least 12 characters) before running seed_demo.py."
+        )
     stats = {"complaints_created": 0, "investigations_created": 0, "reports_created": 0}
     now = datetime.now(timezone.utc)
 

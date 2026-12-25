@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.security import (
     create_access_token,
     hash_password,
@@ -23,7 +24,18 @@ async def register_user(
     payload: RegisterRequest,
     db: AsyncSession = Depends(get_db_session),
 ) -> TokenResponse:
-    """Register an authorized investigator account and issue a signed JWT."""
+    """Register an investigator account (disabled by default unless ALLOW_PUBLIC_REGISTRATION=true)."""
+    settings = get_settings()
+    if not settings.allow_public_registration:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Public registration is disabled. Contact an administrator.",
+        )
+    if settings.environment.lower() == "production" and payload.role not in ("analyst", "viewer"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Self-assignment of privileged roles is not permitted.",
+        )
     email_norm = payload.email.strip().lower()
     existing = (
         await db.execute(select(User).where(User.email == email_norm))

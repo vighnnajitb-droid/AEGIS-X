@@ -26,6 +26,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Initialize logging and ensure schema tables exist in development."""
     settings = get_settings()
     configure_logging(settings.log_level)
+    settings.validate_production_security()
     logger.info("Starting %s v%s (%s)", settings.app_name, settings.app_version, settings.environment)
 
     if settings.environment in {"development", "test"}:

@@ -8,7 +8,9 @@
 - **Human-in-the-Loop**: AI outputs and shared indicators are explicitly labeled as unverified leads; reports remain `draft` until authorized human approval.
 - **Audit Logging**: Security-relevant operations persist to `audit_events`.
 
-## Known Limitations
-- Local dev defaults to SQLite and local filesystem storage (`./data/uploads`, `./data/evidence`).
+## Known Limitations & Render Storage Warning
+- **Ephemeral Filesystem on Render:** Standard Render web service storage is **ephemeral** — uploaded complaint CSV/XLSX files (`./data/uploads`) and evidence files (`./data/evidence`) are **not persistent** across deploys/restarts unless a Render Persistent Disk or S3-compatible object storage is configured.
+- **Public Registration:** Disabled by default (`ALLOW_PUBLIC_REGISTRATION=false`); privileged roles cannot be self-assigned in production.
+- **Local Dev:** Defaults to SQLite locally; production enforces PostgreSQL (`DATABASE_URL`), non-default `JWT_SECRET_KEY` (≥ 32 chars), and non-wildcard `CORS_ORIGINS`.
 - External OSINT API calls remain disabled (`not_queried`) unless explicitly configured.
 - Rate limiting for website inspection is in-memory per process; multi-worker production deployments should back it with Redis.
